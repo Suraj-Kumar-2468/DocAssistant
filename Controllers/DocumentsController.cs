@@ -104,17 +104,16 @@ public class DocumentsController : ControllerBase
     }
 
     [HttpPost("embed-all-missing")]
-    public async Task<ActionResult<int>> EmbedAllMissing()
+    public async Task<IActionResult> EmbedAllMissing()
     {
         try
         {
             int count = await _documentService.EmbedAllMissingAsync();
             return Ok(new { embedded = count });
         }
-        catch (HttpRequestException ex)
+        catch (HttpRequestException)
         {   
-            _logger.LogWarning(ex, "Embedding all missing documents failed.");
-            return StatusCode(503, "Embedding service unavailable");
+            return Problem(statusCode: 503, title: "AI service unavailable");
         }
     }
 
