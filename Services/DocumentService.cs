@@ -139,14 +139,41 @@ public class DocumentService : IDocumentService
         return doc;
     }
 
+    public async Task<int> EmbedAllMissingAsync()
+    {
+        try
+        {
+        var docs = await _context.Documents
+            .Where(d => d.Embedding == null)
+            .ToListAsync();
+
+        if (docs.Count == 0)
+            return 0;
+
+        var texts = docs.Select(d => d.Content).ToList();
+        var vectors = await _aiService.EmbedAsync(texts);   // fail hua toh exception upar controller tak jayega
+
+        for (int i = 0; i < docs.Count; i++)
+        {
+            docs[i].Embedding = vectors[i];
+        }
+
+        await _context.SaveChangesAsync();
+        return docs.Count;
+        }
+        catch (HttpRequestException ex)
+        {
+            _logger.LogWarning(ex, "Embedding all missing documents failed.");
+            throw;
+        }
+    }
 
 
     public async Task<List<SearchResult>> SearchAsync(string query, int top = 10)
     {
         if (string.IsNullOrWhiteSpace(query))
             return new List<SearchResult>();
-
-
+        
         var queryVector = await _aiService.EmbedAsync(new List<string> { query });
         var docs = await _context.Documents.Where(d => d.Embedding != null).ToListAsync();
         var results = new List<SearchResult>();

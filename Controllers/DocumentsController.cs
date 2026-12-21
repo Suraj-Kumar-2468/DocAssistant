@@ -11,14 +11,14 @@ namespace DocAssistant.Api.Controllers;
 public class DocumentsController : ControllerBase
 {
     private readonly IDocumentService _documentService;
-
+    private readonly ILogger<DocumentsController> _logger;
     private readonly IAiService _aiService;
 
-    public DocumentsController(IDocumentService documentService, IAiService aiService)
+    public DocumentsController(IDocumentService documentService, IAiService aiService, ILogger<DocumentsController> logger)
     {
         _documentService = documentService;
         _aiService = aiService;
-
+        _logger = logger;
     }
 
     [HttpGet()]
@@ -102,4 +102,20 @@ public class DocumentsController : ControllerBase
     {
         return await _documentService.AskAsync(request.Question);
     }
+
+    [HttpPost("embed-all-missing")]
+    public async Task<ActionResult<int>> EmbedAllMissing()
+    {
+        try
+        {
+            int count = await _documentService.EmbedAllMissingAsync();
+            return Ok(new { embedded = count });
+        }
+        catch (HttpRequestException ex)
+        {   
+            _logger.LogWarning(ex, "Embedding all missing documents failed.");
+            return StatusCode(503, "Embedding service unavailable");
+        }
+    }
+
 }

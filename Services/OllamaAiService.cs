@@ -16,13 +16,17 @@ public class OllamaAiService : IAiService
         _model = config["Ai:Model"]!;
         _embedModel = config["Ai:EmbedModel"]!;
     }
-
+// if service down httpexception 503 will be thrown
     public async Task<List<float[]>> EmbedAsync(List<string> texts)
-    {
+    {   
         var body = new { model = _embedModel, input = texts };   // list bhejo
         var client = _httpFactory.CreateClient();
         var response = await client.PostAsJsonAsync($"{_baseUrl}/api/embed", body);
         response.EnsureSuccessStatusCode();
+
+
+        if (!response.IsSuccessStatusCode)
+            throw new HttpRequestException($"Embedding request failed with status code {response.StatusCode}");
 
         var json = await response.Content.ReadFromJsonAsync<JsonElement>();
         return json.GetProperty("embeddings")

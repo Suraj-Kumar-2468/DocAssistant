@@ -13,5 +13,5 @@ public interface IDocumentService
     Task<Document?> EmbedDocumentAsync(int id);
     Task<List<SearchResult>> SearchAsync(string query, int top = 10);
     Task<AskResponse> AskAsync(string question);
-
+    Task<int> EmbedAllMissingAsync();
 }
