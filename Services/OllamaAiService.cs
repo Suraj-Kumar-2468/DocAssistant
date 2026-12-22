@@ -8,25 +8,34 @@ public class OllamaAiService : IAiService
     private readonly string _baseUrl;
     private readonly string _model;
     private readonly string _embedModel;
+    private readonly ILogger<OllamaAiService> _logger;
 
-    public OllamaAiService(IHttpClientFactory httpFactory, IConfiguration config)
+
+    public OllamaAiService(IHttpClientFactory httpFactory, IConfiguration config, ILogger<OllamaAiService> logger)
     {
         _httpFactory = httpFactory;
         _baseUrl = config["Ai:BaseUrl"]!;
         _model = config["Ai:Model"]!;
         _embedModel = config["Ai:EmbedModel"]!;
+        _logger = logger;
     }
-// if service down httpexception 503 will be thrown
+
     public async Task<List<float[]>> EmbedAsync(List<string> texts)
-    {   
+    {
         var body = new { model = _embedModel, input = texts };   // list bhejo
         var client = _httpFactory.CreateClient();
         var response = await client.PostAsJsonAsync($"{_baseUrl}/api/embed", body);
-        response.EnsureSuccessStatusCode();
-
 
         if (!response.IsSuccessStatusCode)
-            throw new HttpRequestException($"Embedding request failed with status code {response.StatusCode}");
+        {
+            var error = await response.Content.ReadAsStringAsync();   // Ollama ka asli message
+            _logger.LogError("Ollama embed failed. Status: {Status}, Body: {Body}",
+                             (int)response.StatusCode, error);
+            throw new HttpRequestException(
+                $"Embedding request failed with status {(int)response.StatusCode}",
+                null,
+                response.StatusCode);
+        }
 
         var json = await response.Content.ReadFromJsonAsync<JsonElement>();
         return json.GetProperty("embeddings")
@@ -52,8 +61,17 @@ public class OllamaAiService : IAiService
 
         // 3. Bhejo
         var client = _httpFactory.CreateClient();
-        var response = await client.PostAsJsonAsync($"{_baseUrl}/api/chat", body); ;
-        response.EnsureSuccessStatusCode();
+        var response = await client.PostAsJsonAsync($"{_baseUrl}/api/chat", body); 
+        if (!response.IsSuccessStatusCode)
+        {
+            var error = await response.Content.ReadAsStringAsync();
+            _logger.LogError("Ollama summarize failed. Status: {Status}, Body: {Body}",
+                             (int)response.StatusCode, error);
+            throw new HttpRequestException(
+                $"Summarize request failed with status {(int)response.StatusCode}",
+                null,
+                response.StatusCode);
+        }
 
         // 4. Jawab se summary nikaalo
         var json = await response.Content.ReadFromJsonAsync<JsonElement>();
