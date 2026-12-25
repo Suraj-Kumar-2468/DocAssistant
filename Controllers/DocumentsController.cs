@@ -112,9 +112,14 @@ public class DocumentsController : ControllerBase
             return Ok(new { embedded = count });
         }
         catch (HttpRequestException)
-        {   
+        {
             return Problem(statusCode: 503, title: "AI service unavailable");
         }
+        catch (TaskCanceledException) when (!HttpContext.RequestAborted.IsCancellationRequested)
+        {
+            return Problem(statusCode: 504, title: "AI service timed out");
+        }
     }
+
 
 }
